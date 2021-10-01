@@ -1,4 +1,4 @@
-Here we will document big picture ideas on how the bot works. Probably best to skim this through before designing any tasks.
+Here we will document big picture ideas on how the bot works. Probably best to **briefly** skim this through before designing any tasks.
 
 Here's how the bot works:
 
@@ -17,7 +17,7 @@ This is fine and dandy, but let's specify what "Get a glass of water" means.
 
 - Drinking Water: _Do you have a glass of water?_
   - Yes: **Drink the water**
-  - No: _Do we have a glass?_
+  - No: _Do we have an empty glass?_
     - Yes: **Find a tap or filter and fill it up with water**
     - No: **Get a glass**
 
@@ -27,7 +27,7 @@ We can keep going.
   - Yes: _Is there water in your mouth?_
     - Yes: **Gulp**
     - No: **Open mouth and raise water glass to mouth**
-  - No: _Do we have a glass?_
+  - No: _Do we have an empty glass?_
     - Yes: _Is the glass below a faucet?_
       - Yes: **turn on the faucet**
       - No: **Locate nearest faucet and place cup below**
@@ -90,11 +90,7 @@ otherwise:
     Each part of the bridge has been built, we're done!
 ```
 
-This may look fine and dandy.
-
-But it's not.
-
-I'll tell you exactly what will go wrong.
+This may look fine and dandy. But it's not.
 
 The bot will run out of building materials while building the bridge. It will then try to collect cobblestone. The bridge is made out of cobblestone.
 
