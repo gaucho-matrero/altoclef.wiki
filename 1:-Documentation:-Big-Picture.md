@@ -1,73 +1,86 @@
-Here we will document big picture ideas on how the bot works. Probably best to **briefly** skim this through before designing any tasks.
+Probably best to **briefly** skim this through before designing any tasks.
 
-Here's how the bot works:
+# What is AltoClef, really?
 
-A bot can run one task at a time, but tasks can be split up into smaller subtasks. By splitting up tasks into smaller subtasks that can run on their own, the bot can do really complex things.
+AltoClef is a Minecraft Bot system that can accomplish tasks.
 
-# How the Bot Accomplishes a Task
+To help accomplish these tasks, a bunch of utilities are included to make your life easier.
 
-Let's go with a human analogy. If you want to drink some water you need to first make sure to obtain a glass of water and then drink.
-If you don't have a glass of water you should get one. Let's describe it as such:
+# How does the Bot Accomplish a Task?
 
-- Drinking Water: _Do you have a glass of water?_
-  - Yes: **Drink the water**
-  - No: **Get a glass of water**
+Imagine you want to go to the store and get some milk. Let's start by specifying a series of specific instructions that will accomplish this.
 
-This is fine and dandy, but let's specify what "Get a glass of water" means.
+### "Get Milk" Task
 
-- Drinking Water: _Do you have a glass of water?_
-  - Yes: **Drink the water**
-  - No: _Do we have an empty glass?_
-    - Yes: **Find a tap or filter and fill it up with water**
-    - No: **Get a glass**
+1) Take the bus to the store
+2) Enter the store
+3) Find the milk
+4) Buy the milk
+5) Go home with the milk
 
-We can keep going.
+Now suppose these instructions are handed to a contrarian who will follow these instructions to a tee, no matter what. This contrarian will never skip instructions and will keep the same order. Now suppose the contrarian finds themself inside the store already, and you tell them to "buy you some milk". In order to "buy milk", the contrarian will get on a bus to the store, probably the same store they started in. Without skipping a step, the contrarian will waste time and money.
 
-- Drinking Water: _Do you have a glass of water?_
-  - Yes: _Is there water in your mouth?_
-    - Yes: **Gulp**
-    - No: **Open mouth and raise water glass to mouth**
-  - No: _Do we have an empty glass?_
-    - Yes: _Is the glass below a faucet?_
-      - Yes: **turn on the faucet**
-      - No: **Locate nearest faucet and place cup below**
-    - No: _Are you looking inside a cabinet with a glass inside of it?_
-      - Yes: **Grab the glass**
-      - No: **Open a cabinet that hasn't been searched yet**
+So let's imagine instead that we add some **conditions** to when each step should occur. 
 
-Note that we can keep adding and adding and expanding this description of what it means to "Drink water". This system isn't exactly the cleanest to read since each part isn't named, but it's basically what the bot is doing underneath the hood.
+### Improved "Get Milk" Task
+
+- _Did we pay for milk and have milk in our hands?_
+   - **Yes:** Go to: home
+   - **No:** _Are we in the store?_
+      - **Yes:** _Did we pay for the milk?_
+         - **Yes:** Grab the milk we paid for
+         - **No:** Find some milk and buy it
+      - **No:** Go to: the store
+
+Now, instead of a series of instructions we have a dichotomous tree/"20 questions game" that can tell a person what to do at any given time.
+
+You'll notice we're missing a few details, like using the bus. Thankfully, we can add this in using [abstraction](https://thevaluable.dev/abstraction-type-software-example/)
+
+### "Go to `X`" task
+
+- _Are we riding a bus?_
+   - **Yes:** Is the bus stopped at the closest bus-stop to `X`?
+      - **Yes:** Get off the bus
+      - **No:** Keep riding the bus
+   - **No:** Are we within walking distance to `X`?
+      - **Yes:** Walk to `X`
+      - **No:** Board the nearest bus
+
+Now that "Go To `X`" is defined, it becomes a **reusable task** that can be used to go to almost any place (assuming it's reachable by a bus).
+
+There is actually a problem with this task, which is "What happens if the closest bus stop to `X` is NOT within walking distance?". Detecting these kinds of problems ahead of time is quite tricky, but with some practice you'll get the hang of it.
+
+Now let's move on to an example in Minecraft.
 
 # How the Bot Gets a Stone Pickaxe and Diamonds
 
-_This and the survival part are fully covered [in my video explaining the bot, starting at 6:27](https://youtu.be/q5OmcinQ2ck?t=387)._
+_For a brief video explanation, Check [this explanation, starting at 6:27](https://youtu.be/q5OmcinQ2ck?t=387)._
 
 ![](https://miro.medium.com/max/665/1*T-wgHY4jrnHEEWiTCk9rGA.jpeg)
 
-We start at the top and move down, then left to right (although right-to-left or any order in between each level works fine too). Every frame, the bot checks if a resource is acquired and traverses down the first branch that is not fulfilled. For instance, if at whatever point the bot is trying to get a stone pickaxe and it has 3 cobblestone in its inventory, it will skip the left most branch (with the wood pick) and move on to another resource (like the crafting table or 2 sticks).
+Each item icon is a resource, and the "tree branches" extending downward are connected to SUB resources needed to get the resource higher in the tree. If one of these SUB resources is already obtained, the bot will ignore that part of the tree and move on to un-obtained SUB resources. If all SUB resources are obtained, they are combined to obtain the parent resource. The order of which SUB resource is picked is arbitrary/can be ignored. With this in place, the bot will not repeat tasks and will SKIP collecting resources already in its inventory.
 
-Let's say the bot starts running this task and it already has 3 cobblestone. It will ignore the branch that starts with 3 cobblestone, and just focus on getting a crafting table and two sticks.
-
-This idea can be improved just a bit though, since we can see a lot of repetition here. Planks, sticks, and the crafting table repeat multiple times, which is repetitive and overly descriptive. If you’re a programmer, you probably know where this is going.
+This tree idea can be improved just a bit though, since we can see a lot of repetition here. An example of this repetition is found in planks, sticks, and the crafting table which repeat multiple times. If you’re a programmer, you probably know where this is going.
 
 ![](https://miro.medium.com/max/875/1*J-0Z80QN5qpyOzC6MlvuFA.jpeg)
 
 (Some diagram explanations: On the left side of the cobblestone is a wooden pick, indicating that a wood pickaxe is needed before mining the stone. For each pickaxe, a crafting table represents the need for a crafting table placed down somewhere nearby.)
 
-This diagram represents the same exact tree as above, but with some improvements. For one, resources only need to be defined once and they can then be re-used. This is just like creating a function in programming, it makes it easier to design larger programs and also keeps the code clean.
+This diagram represents the same tree as above but with a few improvements. Firstly, resources only need to be defined once and they can then be re-used. This re-use is akin to creating functions in a computer program, which is an easy way to avoid repeating work.
 
-Thanks to the power of abstraction, we can extend this to collecting diamonds. Here’s what a diamond collection tree looks like:
+Thanks to this efficiency, we can extend this task to collect diamonds. Here’s what a diamond collection tree looks like:
 
 ![](https://miro.medium.com/max/845/1*YtEUygfpeOJCdV41UI1-uQ.jpeg)
 
 (Here we also have a small furnace icon near the iron ingot resource, indicating that iron ore needs to be smelted in a nearby furnace to get the ingot)
 
-Notice that we only added three extra trees here to get to diamond. However, if we stuck with the “full tree” approach we would create quite a massive single tree.
+Notice that we only needed to add three trees here to get to diamonds. However, if we stuck with the “full tree” approach we would need to create a massive single tree.
 
 # How the Bot Survives
 
-If we simply accomplish stuff with a tree, this works on Peaceful difficulty but fails everywhere else. The bot needs to adapt dynamically to the environment, particularly to mobs and health+hunger.
+If we want to get diamonds, the above tree would work on Peaceful difficulty but fail everywhere else. This failure would be caused by hostile mobs and the environment killing the bot repeatedly.
 
-So what the bot does is it splits what it can do into different groups, or "Task Chains" as I like to call them. The default task chain is the "User Chain", which does whatever the user tells the bot to do (ex. mine diamonds). There also is a "Mob Defense Chain" and a "Food Chain". At every frame, each chain assigns itself a score of how "important" it is. For the User Chain, the value is always 50. For the Mob Defense Chain, the value is usually 0. But when in danger, say, a creeper is about to blow up or a blaze fireball is about to hit the player, the Mob Defense Chain assigns a higher priority (say, 100). This means the Mob Defense Chain has priority over the default User Chain, and the bot will "pause" the user chain to execute the Mob Defense Chain until its priority drops back down to 0.
+To avoid this failure, the bot has multiple "task trees" running at once (hereby dubbed "task chains"), executing the task given by the the "task chain" with the highest priority. By default, the highest priority goes to the User task chain, that runs whatever command you feed into AltoClef (ex. `@get diamond`). However, whenever a hostile mob gets too close or the bot gets hungry, the "Mob Defense Chain" and "Food Chain" increase in priority, and thus kick in.
 
 ![](https://miro.medium.com/max/801/1*W35cX3ERMZ3FrKYU07r1WQ.jpeg)
 
@@ -83,28 +96,27 @@ Let's say we want to program a bot to build a bridge. Let's plan out how this ma
 ```
 if the bot doesn't have building materials:
     Collect cobblestone
-otherwise:
-    For each part of the bridge:
-        If it's not built yet:
+else:
+    for each part of the bridge:
+        if it's not built yet:
             Place a block of cobblestone there.
     Each part of the bridge has been built, we're done!
 ```
 
-This may look fine and dandy. But it's not.
+Try to think about where the bot may fail if it tries running this. What can go wrong?
 
-The bot will run out of building materials while building the bridge. It will then try to collect cobblestone. The bridge is made out of cobblestone.
+Here's one answer: The bot will get stuck repeatedly breaking and rebuilding the bridge. While building, if you tell the bot to `Collect cobblestone`, nothing stops it from simply breaking apart the bridge it just built to get these materials.
 
-You see where this is going.
+And even if the bot has infinite building materials, baritone's pathfinding can get stuck breaking the bridge to walk past it, only to rebuild it immediately afterwards.
 
-Even if the bot does have building materials, it still can try to break the bridge as it navigates up to it, who knows what path baritone can pick to get up there.
+In this situation, there's a utility system that can receive a [Predicate](https://www.javainterviewpoint.com/java-predicate-example/) that tells Baritone to NOT mine/break a block. There are many other systems like this in AltoClef that help fix these kinds of issues.
 
-In this situation I have a system to pass a [Predicate](https://www.javainterviewpoint.com/java-predicate-example/) that can tell Baritone to NOT mine/break a block. But there are lots of situations like this that may cause the bot to get stuck or mess up.
+But the point here is to be diligent when designing tasks. Scrutinize your tasks while writing them to see what may go wrong, and I'm sure you'll find something.
 
-Most of the issues boil down to one of two things:
-1) Baritone breaks/places a block somewhere where it shouldn't
-2) The bot thinks an item is important at one point, but stops caring about it later, throwing the item away/crafting/smelting the item away.
-
-Number 2 is especially annoying, but thankfully this mostly happens with item crafting/collection, and that's handled automatically with [TaskCatalogue](https://github.com/adrisj7-AltoClef/altoclef/blob/main/src/main/java/adris/altoclef/TaskCatalogue.java) and tasks like [CraftInTableTask](https://github.com/adrisj7-AltoClef/altoclef/blob/main/src/main/java/adris/altoclef/tasks/CraftInTableTask.java).
+Overall, most issues boil down to one of two things:
+1) Baritone breaks/places a block somewhere where it shouldn't. Use `AltoClef.getBehaviour().avoidBlockBreaking(blockPos -> protect?)`
+2) Whenever the bot is told to ALWAYS go to the closest target, it's very likely the bot may get stuck alternating between two target. In that case, either commit to a target whenever you find one, or use `DoToClosestBlockTask`/`DoToClosestEntityTask`
+3) The block you're traveling to may be unreachable (surrounded in bedrock, floating in the air and you don't have build materials). In that case use `AltoClef.getBlockTracker().unreachable(blockpos)`
 
 On the other end, even if you fix the problem you also gotta consider if your fix is too restrictive. Particularly with preventing Baritone from mining or placing. The bot may get stuck because it can't dig itself out of a room or pillar or whatever, so try to only restrict breaking/placing if you need to.
 
